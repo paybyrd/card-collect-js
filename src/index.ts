@@ -26,34 +26,36 @@ export default async ({
 	onFormStateChange,
 	onTokenChange
 }: CardCollectProps = {}): Promise<CardCollectResponse> => {
-	if (version === 2) {
-		return handleCardCollectV2({
-			onCardCollectFrameLoaded,
-			onFieldChange,
-			onDCCData,
-			onCardBrandCodeChange,
-			pciFieldsBasePath,
-			dccUrl,
-			i18nMessages,
+	// V1 renders plain inputs in this page's DOM and hands the raw card to the
+	// caller, so it only runs when explicitly asked for. Any other value gets V2,
+	// where the card stays inside the PCI frames.
+	if (version === 1) {
+		return handleCardCollectV1({
 			displayErrors,
-			css,
-			validateOnFrame,
-			env,
-			autoTokenize,
-			autoTokenizeDebounceMs,
-			reuseTokenOnSubmit,
-			onFormStateChange,
-			onTokenChange
+			onFieldChange,
+			validateOnChange,
+			displayHelpIcons,
+			i18nMessages,
+			onCardCollectFrameLoaded
 		});
 	}
 
-	// Handle default card collect using html template
-	return handleCardCollectV1({
-		displayErrors,
+	return handleCardCollectV2({
+		onCardCollectFrameLoaded,
 		onFieldChange,
-		validateOnChange,
-		displayHelpIcons,
+		onDCCData,
+		onCardBrandCodeChange,
+		pciFieldsBasePath,
+		dccUrl,
 		i18nMessages,
-		onCardCollectFrameLoaded
+		displayErrors,
+		css,
+		validateOnFrame,
+		env,
+		autoTokenize,
+		autoTokenizeDebounceMs,
+		reuseTokenOnSubmit,
+		onFormStateChange,
+		onTokenChange
 	});
 };

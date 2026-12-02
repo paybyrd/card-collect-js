@@ -31,6 +31,22 @@ export type CardToken = {
 	correlationId: string;
 };
 
+// V2: what the controller frame posts back. The card itself never comes back,
+// only the token and a summary that is safe to display.
+export type TokenizeResult = {
+	ok: boolean;
+	status: number;
+	error?: string;
+	code?: string;
+	message?: string;
+	errors?: Partial<Record<CardFieldId, string>>;
+	data?: CardToken & {
+		brand: string;
+		bin: string;
+		last4: string;
+	};
+};
+
 type i18nMessagesTypes =
 	| 'requiredField'
 	| 'invalidCardNumber'

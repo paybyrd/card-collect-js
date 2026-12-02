@@ -1,38 +1,341 @@
-<!doctype html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Paybyrd card collect</title><script defer="defer" src="cardCollect-web.js"></script><script defer="defer" src="main.mjs"></script></head><body><div id="loader">Loading...</div><div id="cardCollect" style="display: none"><div id="cc-holder" class="form-field" data-placeholder="Card Holder"></div><div id="cc-number" class="form-field" data-placeholder="Card Number"></div><div class="form-field-group"><div id="cc-expiration-date" class="form-field" data-placeholder="MM/YY"></div><div id="cc-cvc" class="form-field" data-placeholder="CVV"></div></div><button class="form-button" id="submit-form">Submit</button></div><script type="module">async function init() {
-			const handleSubmit = () => {
-				cardCollect_submit()
-					// Handle paybyrd's response here
-					.then(({ status, data }) => console.log("Success:", status, data))
-					// Handle any errors here
-					.catch((error) => console.log("Error:", error));
+<!doctype html><html><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Paybyrd card collect</title><script defer="defer" src="cardCollect-web.js"></script><style>body {
+			font-family: system-ui, -apple-system, sans-serif;
+			margin: 0 auto;
+			padding: 24px;
+			max-width: 520px;
+			color: #1c2430;
+		}
+
+		.panel {
+			border: 1px solid rgba(0, 0, 0, 0.15);
+			border-radius: 6px;
+			padding: 12px;
+			margin-bottom: 16px;
+		}
+
+		.panel legend,
+		.panel h2 {
+			font-size: 13px;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			color: #6b7684;
+			margin: 0 0 8px;
+		}
+
+		.option {
+			display: block;
+			margin-bottom: 6px;
+		}
+
+		.option small {
+			display: block;
+			margin-left: 22px;
+			color: #6b7684;
+		}
+
+		.inline {
+			display: flex;
+			gap: 12px;
+			align-items: center;
+			flex-wrap: wrap;
+			margin-top: 10px;
+		}
+
+		.inline label {
+			font-size: 13px;
+		}
+
+		#state {
+			font-size: 13px;
+			line-height: 1.6;
+		}
+
+		#state b {
+			font-weight: 600;
+		}
+
+		.tag {
+			border-radius: 3px;
+			padding: 1px 6px;
+			font-size: 12px;
+		}
+
+		.tag.ok {
+			background: #dcf3e3;
+			color: #12683a;
+		}
+
+		.tag.ko {
+			background: #fde4e4;
+			color: #97231f;
+		}
+
+		#log {
+			background: #10161f;
+			color: #c8d3e0;
+			border-radius: 6px;
+			padding: 10px;
+			height: 200px;
+			overflow: auto;
+			font-size: 12px;
+			white-space: pre-wrap;
+			margin: 0;
+		}</style><script defer="defer" src="main.mjs"></script></head><body><fieldset class="panel"><legend>Tokenization mode</legend><label class="option"><input type="radio" name="mode" value="submit" checked="checked"/> Tokenize on submit <small>Current production behaviour: POST /tokens only when Submit is clicked.</small></label> <label class="option"><input type="radio" name="mode" value="auto"/> Tokenize while filling <small>New behaviour: tokenizes as soon as the card is valid; Submit reuses the token.</small></label><div class="inline"><label>Debounce (ms) <input id="debounce" type="number" min="0" step="50" value="300" size="5"/></label> <label>Env <select id="env"><option value="stage" selected="selected">stage</option><option value="production">production</option></select></label> <button id="reload-form" type="button">Reload form</button></div></fieldset><fieldset class="panel"><legend>Integration</legend><p><small>The card never leaves the PCI frames; this page only gets the token. To test unreleased frames, run <code>python3 -m http.server 3006 --directory src</code> in paybyrd-pci-inputs-app and use <code>http://localhost:3006</code> as the base path.</small></p><div class="inline"><label>PCI fields base path <input id="base-path" type="url" size="34"/></label></div><div class="inline"><label><input id="dcc" type="checkbox"/> DCC quote while typing</label> <label>Checkout key <input id="dcc-checkout-key" size="10"/></label> <label>Order id <input id="dcc-order-id" size="10"/></label></div></fieldset><fieldset class="panel"><legend>Fields</legend><label class="option"><input type="radio" name="fieldset" value="full" checked="checked"/> Full card <small>Holder, number, expiration date and CVV.</small></label> <label class="option"><input type="radio" name="fieldset" value="moto"/> MOTO <small>Only number and expiration date are mounted; the token must still be generated.</small></label></fieldset><div id="loader">Loading...</div><div id="cardCollect" style="display: none"><div id="cc-fields"></div><button class="form-button" id="submit-form">Submit</button></div><div class="panel" id="state"></div><div class="panel"><h2>Security probe <button id="run-probe" type="button">run</button></h2><small>Acts like a third-party script on this page: asks every field iframe for its value (PB_PCI_GET_VALUES) and listens for answers for 1 s. Type a card first.</small><div id="probe"></div></div><div class="panel"><h2>Log <button id="clear-log" type="button">clear</button></h2><pre id="log"></pre></div><script type="module">const FIELD_SETS = {
+			full: ['cc-holder', 'cc-number', 'cc-expiration-date', 'cc-cvc'],
+			// MOTO: the shopper is not present, so there is no CVV to type.
+			moto: ['cc-number', 'cc-expiration-date']
+		};
+
+		const PLACEHOLDERS = {
+			'cc-holder': 'Card Holder',
+			'cc-number': 'Card Number',
+			'cc-expiration-date': 'MM/YY',
+			'cc-cvc': 'CVV'
+		};
+
+		const DEFAULT_BASE_PATH = 'https://pci-components.paybyrd.com';
+
+		let activeFields = FIELD_SETS.full;
+
+		const logEl = document.getElementById('log');
+		const stateEl = document.getElementById('state');
+
+		let instance = null;
+		let formState = { fields: {}, isValid: false };
+		let token = null;
+		// What `cardCollect_submit` resolved with — the token the hostedform uses.
+		let submitResult = null;
+		// Counting the real network calls is the only way to tell a reused token
+		// from a fresh one, since both come back from `cardCollect_submit`.
+		let tokenRequests = 0;
+
+		const originalFetch = window.fetch.bind(window);
+		window.fetch = (input, ...rest) => {
+			const url = typeof input === 'string' ? input : input?.url || '';
+
+			if (url.includes('/api/v1/tokens')) {
+				tokenRequests++;
+				log(`POST /tokens (#${tokenRequests})`);
+				render();
+			}
+
+			return originalFetch(input, ...rest);
+		};
+
+		function log(message) {
+			const time = new Date().toISOString().slice(11, 23);
+			logEl.textContent += `${time}  ${message}\n`;
+			logEl.scrollTop = logEl.scrollHeight;
+		}
+
+		function render() {
+			const fields = activeFields.map((id) => {
+				const field = formState.fields[id];
+				if (!field) return `${id}: —`;
+				return `${id}: ${field.isValid ? 'valid' : field.errorType || 'invalid'}`;
+			}).join(' · ');
+
+			stateEl.innerHTML = `
+				<b>Form:</b> <span class="tag ${formState.isValid ? 'ok' : 'ko'}">${formState.isValid ? 'valid' : 'invalid'}</span><br />
+				<b>Fields:</b> ${fields}<br />
+				<b>Submit token:</b> ${
+					submitResult?.tokenId
+						? `<span class="tag ok">${submitResult.tokenId}</span>` +
+						  (submitResult.brand ? ` ${submitResult.brand} ${submitResult.bin}…${submitResult.last4}` : '')
+						: `<span class="tag ko">${submitResult ? 'failed (no tokenId)' : 'none'}</span>`
+				} <small>(returned by cardCollect_submit)</small><br />
+				<b>Pre-submit token:</b> ${token ? `<span class="tag ok">${token.tokenId}</span>` : '<span class="tag ko">none</span>'}
+				<small>(onTokenChange — only with "Tokenize while filling")</small><br />
+				<b>POST /tokens calls from this page:</b> ${tokenRequests}
+				<small>(tokenization runs inside the PCI controller frame, so 0 is expected)</small>
+			`;
+		}
+
+		const handleSubmit = () => {
+			const cachedTokenId = token?.tokenId;
+
+			instance
+				.cardCollect_submit()
+				.then(({ status, data }) => {
+					// /tokens is called from the PCI frame, invisible to the fetch counter,
+					// so a reused token is told apart by its id instead.
+					const reused = !!cachedTokenId && data?.tokenId === cachedTokenId;
+					log(`Submit OK (${status}) — ${reused ? 'reused cached token' : 'tokenized on submit'}`);
+					log(JSON.stringify(data));
+					submitResult = data || {};
+					render();
+				})
+				.catch((error) => log(`Submit error: ${JSON.stringify(error)}`));
+		};
+
+		const handleFieldChange = (data) => {
+			log(`onFieldChange: ${JSON.stringify(data)}`);
+		};
+
+		const handleFormStateChange = (state) => {
+			formState = state;
+			render();
+		};
+
+		const handleTokenChange = (newToken) => {
+			token = newToken;
+			log(newToken ? `onTokenChange: ${newToken.tokenId}` : 'onTokenChange: cleared (card edited)');
+			render();
+		};
+
+		const handleCardCollectFrameLoaded = (data) => {
+			// With new CardCollect integration, this listener is used to set a loder while
+			// the form is getting build
+			log(`CardCollect form loaded: ${JSON.stringify(data)}`);
+
+			document.getElementById('cardCollect').style.display = 'block';
+			document.getElementById('loader').style.display = 'none';
+		};
+
+		function selectedMode() {
+			return document.querySelector('input[name="mode"]:checked').value;
+		}
+
+		function selectedFieldSet() {
+			return document.querySelector('input[name="fieldset"]:checked').value;
+		}
+
+		const basePathInput = document.getElementById('base-path');
+		basePathInput.value = DEFAULT_BASE_PATH;
+
+		// Masks what the probe captured, so the log never shows a full card.
+		function mask(field, value) {
+			if (field === 'cc-number') return String(value).replace(/\d(?=[\d ]{4})/g, '•');
+			if (field === 'cc-cvc') return '•'.repeat(String(value).length);
+			return `${String(value).length} chars`;
+		}
+
+		async function runProbe() {
+			const probeEl = document.getElementById('probe');
+			const captured = [];
+			const listener = (event) => {
+				if (event.data?.type === 'PB_PCI_FIELD_VALUE' && event.data.value) captured.push(event.data);
 			};
 
-			const handleFieldChange = ({ fieldId, element, error, value, isValid }) => {
-				console.log(fieldId, element, error, value, isValid);
+			probeEl.textContent = 'probing…';
+			window.addEventListener('message', listener);
+			document.querySelectorAll('#cc-fields iframe').forEach((iframe) => {
+				iframe.contentWindow?.postMessage({ type: 'PB_PCI_GET_VALUES', data: { id: iframe.id } }, '*');
+			});
+
+			await new Promise((resolve) => setTimeout(resolve, 1000));
+			window.removeEventListener('message', listener);
+
+			if (captured.length) {
+				probeEl.innerHTML =
+					`<span class="tag ko">exposed</span> read ${captured.length} field(s): ` +
+					captured.map(({ field, value }) => `${field} = ${mask(field, value)}`).join(' · ');
+			} else {
+				probeEl.innerHTML = '<span class="tag ok">protected</span> no frame answered';
 			}
 
-			const handleCardCollectFrameLoaded = (data) => {
-				// With new CardCollect integration, this listener is used to set a loder while
-				// the form is getting build
-				console.log("CardCollect Form Loaded: ", data);
+			log(`Security probe: ${captured.length} field(s) readable from this page`);
+		}
 
-				document.getElementById('cardCollect').style.display = "block";
-				document.getElementById('loader').style.display = "none";
-			}
+		// The library mounts a field only when its container is in the DOM, so the
+		// field set is chosen by building the wrappers rather than by an option.
+		function mountFieldWrappers(fieldIds) {
+			const host = document.getElementById('cc-fields');
+			host.innerHTML = '';
+
+			// Expiration date and CVV share a row only when both exist; on MOTO the
+			// date takes the full width instead of half of it.
+			const pairDateAndCvv =
+				fieldIds.includes('cc-expiration-date') && fieldIds.includes('cc-cvc');
+			let group = null;
+
+			fieldIds.forEach((id) => {
+				const wrapper = document.createElement('div');
+				wrapper.id = id;
+				wrapper.className = 'form-field';
+				wrapper.dataset.placeholder = PLACEHOLDERS[id];
+
+				if (pairDateAndCvv && (id === 'cc-expiration-date' || id === 'cc-cvc')) {
+					if (!group) {
+						group = document.createElement('div');
+						group.className = 'form-field-group';
+						host.append(group);
+					}
+
+					group.append(wrapper);
+					return;
+				}
+
+				host.append(wrapper);
+			});
+		}
+
+		async function init() {
+			// Tearing down first keeps the toggle from stacking listeners and iframes.
+			instance?.destroy?.();
+
+			activeFields = FIELD_SETS[selectedFieldSet()];
+			mountFieldWrappers(activeFields);
+
+			formState = { fields: {}, isValid: false };
+			token = null;
+			submitResult = null;
+			tokenRequests = 0;
+			render();
+
+			document.getElementById('cardCollect').style.display = 'none';
+			document.getElementById('loader').style.display = 'block';
+
+			const autoTokenize = selectedMode() === 'auto';
+			const autoTokenizeDebounceMs = Number(document.getElementById('debounce').value) || 0;
+			const env = document.getElementById('env').value;
+			const pciFieldsBasePath = basePathInput.value || DEFAULT_BASE_PATH;
+			// Same URL shape the hostedform sends; the frames only accept this endpoint.
+			const gateway = env === 'production' ? 'https://gateway.paybyrd.com' : 'https://gatewaysandbox.paybyrd.com';
+			const dccUrl = document.getElementById('dcc').checked
+				? `${gateway}/api/v2/dcc?checkoutKey=${encodeURIComponent(document.getElementById('dcc-checkout-key').value)}` +
+				  `&orderId=${encodeURIComponent(document.getElementById('dcc-order-id').value)}`
+				: undefined;
+
+			log(
+				`init — mode: ${autoTokenize ? 'tokenize while filling' : 'tokenize on submit'}, ` +
+					`fields: ${selectedFieldSet()} (${activeFields.join(', ')}), env: ${env}, fields from: ${pciFieldsBasePath}`
+			);
 
 			// Paybyrd card collect initialization
-			const {
-				cardCollect_submit,
-			} = await cardCollect({
+			instance = await cardCollect({
+				pciFieldsBasePath,
+				dccUrl,
+				onDCCData: (event) => log(`onDCCData: ${JSON.stringify(event)}`),
+				onCardBrandCodeChange: (brand) => log(`onCardBrandCodeChange: ${brand}`),
 				displayErrors: true,
 				onFieldChange: handleFieldChange,
 				displayHelpIcons: true,
 				onCardCollectFrameLoaded: handleCardCollectFrameLoaded,
-				css: `input { background: red; }`,
+				env,
+				autoTokenize,
+				autoTokenizeDebounceMs,
+				// Reusing only makes sense when a token was produced up front.
+				reuseTokenOnSubmit: autoTokenize,
+				onFormStateChange: handleFormStateChange,
+				onTokenChange: handleTokenChange
 			});
 
 			// Form setup
-			document.getElementById("submit-form").onclick = handleSubmit;
+			document.getElementById('submit-form').onclick = handleSubmit;
 		}
+
+		document
+			.querySelectorAll('input[name="mode"], input[name="fieldset"]')
+			.forEach((radio) => radio.addEventListener('change', init));
+		basePathInput.addEventListener('change', init);
+		['dcc', 'dcc-checkout-key', 'dcc-order-id'].forEach((id) =>
+			document.getElementById(id).addEventListener('change', init)
+		);
+		document.getElementById('run-probe').addEventListener('click', runProbe);
+		document.getElementById('debounce').addEventListener('change', init);
+		document.getElementById('env').addEventListener('change', init);
+		document.getElementById('reload-form').addEventListener('click', init);
+		document.getElementById('clear-log').addEventListener('click', () => (logEl.textContent = ''));
 
 		init();</script></body></html>

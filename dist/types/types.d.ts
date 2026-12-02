@@ -24,6 +24,19 @@ export type CardToken = {
     cardTokenIds: string[];
     correlationId: string;
 };
+export type TokenizeResult = {
+    ok: boolean;
+    status: number;
+    error?: string;
+    code?: string;
+    message?: string;
+    errors?: Partial<Record<CardFieldId, string>>;
+    data?: CardToken & {
+        brand: string;
+        bin: string;
+        last4: string;
+    };
+};
 type i18nMessagesTypes = 'requiredField' | 'invalidCardNumber' | 'invalidExpirationDate' | 'expiredCard' | 'invalidCVV' | 'holderName' | 'cvv' | 'expDate' | 'cardNumber';
 export type ENV = 'stage' | 'production';
 export type CardCollectProps = {
