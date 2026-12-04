@@ -6,7 +6,7 @@ We provide fully customizable secured fields for the cardholder to enter his inf
 
 ## How the card is protected
 
-Each field is an iframe served from `pci-components.paybyrd.com`. The card is read and tokenized inside that origin and never reaches your page: `cardCollect_submit` only returns the token. Your page talks to the frames over private message channels handed over when they load, so no other frame or script on the page can talk to them, and the frames only send the card to Paybyrd endpoints (tokenization and DCC).
+Each field is an iframe served from `pci-components.paybyrd.com`. The card is read and tokenized inside that origin and never reaches your page: `cardCollect_submit` only returns the token and a summary safe to display (`brand`, `bin`, `last4`). `last4` is an empty string for a 13-digit Visa, a 15-digit Mastercard or a 14-digit number starting with 54 or 55: those can be the first digits of a longer card, so their last 4 digits are not returned. Your page talks to the frames over private message channels handed over when they load, so no other frame or script on the page can talk to them, and the frames only send the card to Paybyrd endpoints (tokenization and DCC).
 
 `version: 1` is the legacy integration with plain inputs rendered in your own page; it returns the raw card and is kept only for existing integrations. Every other value uses the iframe integration above.
 
