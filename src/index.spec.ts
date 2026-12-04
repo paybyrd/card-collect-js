@@ -124,3 +124,36 @@ describe('CardCollect - V1 (HTML inputs)', () => {
 		});
 	});
 });
+
+describe('CardCollect - version routing', () => {
+	beforeEach(() => {
+		jest.restoreAllMocks();
+		document.body.innerHTML = ['cc-holder', 'cc-number', 'cc-expiration-date', 'cc-cvc']
+			.map((id) => `<div id="${id}"></div>`)
+			.join('');
+	});
+
+	// Only an explicit version 1 may render plain inputs in the merchant page.
+	it.each([undefined, 2, 3, 0])('uses the PCI iframes for version %p', async (version) => {
+		await cardCollect({ version });
+
+		const number = document.getElementById('cc-number');
+		expect(number?.querySelector('input')).toBeNull();
+		expect(number?.querySelector('iframe')?.src).toBe('https://pci-components.paybyrd.com/v3/field.html?field=cc-number');
+	});
+
+	it('renders plain inputs only for version 1', async () => {
+		await cardCollect({ version: 1 });
+
+		expect(document.getElementById('cc-number')?.querySelector('iframe')).toBeNull();
+		expect(document.getElementById('cc-number')?.querySelector('input')).not.toBeNull();
+	});
+
+	// Plain-JS callers may pass the version as a string; '1' was V1 before.
+	it("keeps version '1' on plain inputs", async () => {
+		await cardCollect({ version: '1' as unknown as number });
+
+		expect(document.getElementById('cc-number')?.querySelector('iframe')).toBeNull();
+		expect(document.getElementById('cc-number')?.querySelector('input')).not.toBeNull();
+	});
+});

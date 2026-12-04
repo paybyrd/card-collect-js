@@ -62,9 +62,15 @@ stages:
         npm run build
       name: Build
     - bash: |
-        npm publish --access public
+        # npm refuses to publish a prerelease (e.g. 3.3.6-alpha.47, built for PRs)
+        # without a dist-tag, so it never becomes `latest`.
+        if [[ "$VERSION" == *-* ]]; then
+          npm publish --access public --tag alpha
+        else
+          npm publish --access public
+        fi
       name: Publish
       env:
-        VERSION: $(Build.Number)
+        VERSION: $(Build.BuildNumber)
       
       
