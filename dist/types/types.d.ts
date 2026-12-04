@@ -34,8 +34,8 @@ export type TokenizeResult = {
     data?: CardToken & {
         brand: string;
         bin: string;
-        /** Empty for a 13-digit Visa, a 15-digit Mastercard or a 14-digit 54/55
-         * number: those can be the start of a longer card. */
+        /** Empty for a 13-digit Visa, a 15-digit Mastercard or a 14-digit 54/55 or
+         * Hipercard 3841x0 number: those can be the start of a longer card. */
         last4: string;
     };
 };

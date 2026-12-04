@@ -6,7 +6,7 @@ We provide fully customizable secured fields for the cardholder to enter his inf
 
 ## How the card is protected
 
-Each field is an iframe served from `pci-components.paybyrd.com`. The card is read and tokenized inside that origin and never reaches your page: `cardCollect_submit` only returns the token and a summary safe to display (`brand`, `bin`, `last4`). `last4` is an empty string for a 13-digit Visa, a 15-digit Mastercard or a 14-digit number starting with 54 or 55: those can be the first digits of a longer card, so their last 4 digits are not returned. Your page talks to the frames over private message channels handed over when they load, so no other frame or script on the page can talk to them, and the frames only send the card to Paybyrd endpoints (tokenization and DCC).
+Each field is an iframe served from `pci-components.paybyrd.com`. The card is read and tokenized inside that origin and never reaches your page: `cardCollect_submit` only returns the token and a summary safe to display (`brand`, `bin`, `last4`). `last4` is an empty string for a 13-digit Visa, a 15-digit Mastercard, or a 14-digit number starting with 54, 55, 384100, 384140 or 384160: those can be the first digits of a longer card, so their last 4 digits are not returned. Your page talks to the frames over private message channels handed over when they load, so no other frame or script on the page can talk to them, and the frames only send the card to Paybyrd endpoints (tokenization and DCC).
 
 `version: 1` is the legacy integration with plain inputs rendered in your own page; it returns the raw card and is kept only for existing integrations. Every other value uses the iframe integration above.
 
@@ -62,7 +62,7 @@ export default () => {
 					onFieldChange: handleFieldChange, // Optional. It will retrieve an object with metadata to perform extra validations
 					onCardCollectFrameLoaded: () => console.log('PCI fields loaded'), // Optional. Called once every secure iframe field finishes loading
 					onCardBrandCodeChange: (brandCode) => console.log('Detected card brand', brandCode), // Optional. Called whenever the detected card brand changes (empty when no brand is resolved)
-					css: '.input { color: black; }', // Optional. Custom CSS string applied inside each PCI iframe. A stylesheet containing url(), @import, @font-face or backslash escapes is ignored
+					css: '.input { color: black; }', // Optional. Custom CSS string applied inside each PCI iframe. Anything that would load a resource (url(), image-set(), @import, @font-face) is removed and the rest is applied
 					validateOnFrame: true, // Optional [default true]. When true, validation errors are also rendered inside the iframe field
 					i18nMessages: { // Optional [default null]. It will override the default validation messages and field placeholders so they can be translated to different languages
 						requiredField: 'Validation message that overrides the default one',
@@ -127,7 +127,7 @@ export default () => {
 					onFieldChange: handleFieldChange, // Optional. It will retrieve an object with metadata to perform extra validations
 					onCardCollectFrameLoaded: () => console.log('PCI fields loaded'), // Optional. Called once every secure iframe field finishes loading
 					onCardBrandCodeChange: (brandCode) => console.log('Detected card brand', brandCode), // Optional. Called whenever the detected card brand changes (empty when no brand is resolved)
-					css: '.input { color: black; }', // Optional. Custom CSS string applied inside each PCI iframe. A stylesheet containing url(), @import, @font-face or backslash escapes is ignored
+					css: '.input { color: black; }', // Optional. Custom CSS string applied inside each PCI iframe. Anything that would load a resource (url(), image-set(), @import, @font-face) is removed and the rest is applied
 					validateOnFrame: true // Optional [default true]. When true, validation errors are also rendered inside the iframe field
 				});
 			};
@@ -190,7 +190,7 @@ Please use dist/cardCollect-web.js and include it in your html file
 				onFieldChange: handleFieldChange, // Optional. It will retrieve an object with metadata to perform extra validations
 				onCardCollectFrameLoaded: () => console.log('PCI fields loaded'), // Optional. Called once every secure iframe field finishes loading
 				onCardBrandCodeChange: (brandCode) => console.log('Detected card brand', brandCode), // Optional. Called whenever the detected card brand changes (empty when no brand is resolved)
-				css: '.input { color: black; }', // Optional. Custom CSS string applied inside each PCI iframe. A stylesheet containing url(), @import, @font-face or backslash escapes is ignored
+				css: '.input { color: black; }', // Optional. Custom CSS string applied inside each PCI iframe. Anything that would load a resource (url(), image-set(), @import, @font-face) is removed and the rest is applied
 				validateOnFrame: true // Optional [default true]. When true, validation errors are also rendered inside the iframe field
 			});
 			// Call destroy() when tearing down the form to remove the PCI iframes and close their message channels

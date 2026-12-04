@@ -148,4 +148,12 @@ describe('CardCollect - version routing', () => {
 		expect(document.getElementById('cc-number')?.querySelector('iframe')).toBeNull();
 		expect(document.getElementById('cc-number')?.querySelector('input')).not.toBeNull();
 	});
+
+	// Plain-JS callers may pass the version as a string; '1' was V1 before.
+	it("keeps version '1' on plain inputs", async () => {
+		await cardCollect({ version: '1' as unknown as number });
+
+		expect(document.getElementById('cc-number')?.querySelector('iframe')).toBeNull();
+		expect(document.getElementById('cc-number')?.querySelector('input')).not.toBeNull();
+	});
 });

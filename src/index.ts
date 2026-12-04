@@ -28,8 +28,9 @@ export default async ({
 }: CardCollectProps = {}): Promise<CardCollectResponse> => {
 	// V1 renders plain inputs in this page's DOM and hands the raw card to the
 	// caller, so it only runs when explicitly asked for. Any other value gets V2,
-	// where the card stays inside the PCI frames.
-	if (version === 1) {
+	// where the card stays inside the PCI frames. Number() keeps plain-JS callers
+	// passing the string '1' on V1, as before.
+	if (Number(version) === 1) {
 		return handleCardCollectV1({
 			displayErrors,
 			onFieldChange,
