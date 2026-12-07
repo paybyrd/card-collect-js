@@ -24,6 +24,21 @@ export type CardToken = {
     cardTokenIds: string[];
     correlationId: string;
 };
+export type TokenizeResult = {
+    ok: boolean;
+    status: number;
+    error?: string;
+    code?: string;
+    message?: string;
+    errors?: Partial<Record<CardFieldId, string>>;
+    data?: CardToken & {
+        brand: string;
+        bin: string;
+        /** Empty for a 13-digit Visa, a 15-digit Mastercard or a 14-digit 54/55 or
+         * Hipercard 3841x0 number: those can be the start of a longer card. */
+        last4: string;
+    };
+};
 type i18nMessagesTypes = 'requiredField' | 'invalidCardNumber' | 'invalidExpirationDate' | 'expiredCard' | 'invalidCVV' | 'holderName' | 'cvv' | 'expDate' | 'cardNumber';
 export type ENV = 'stage' | 'production';
 export type CardCollectProps = {

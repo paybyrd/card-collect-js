@@ -99,7 +99,23 @@ export const validateFields = ({
 	};
 };
 
-export const clearValidations = (fields: Array<HTMLElement | null>) => {
+// V2 frames report an error code; the message stays with the consumer's i18n.
+export const getErrorMessage = (type: string, i18nMessages?: ValidateFieldsProps['i18nMessages']) => {
+	switch (type) {
+		case 'invalidCard':
+			return i18nMessages?.invalidCardNumber || 'The card number must be valid';
+		case 'invalidDate':
+			return i18nMessages?.invalidExpirationDate || 'The expiration date must be valid';
+		case 'expiredCard':
+			return i18nMessages?.expiredCard || 'The card has expired';
+		case 'invalidCVV':
+			return i18nMessages?.invalidCVV || 'The CVV must be valid';
+		default:
+			return i18nMessages?.requiredField || 'This field is required';
+	}
+};
+
+export const clearValidations =(fields: Array<HTMLElement | null>) => {
 	return fields.map((field) => {
 		if (!field) return;
 

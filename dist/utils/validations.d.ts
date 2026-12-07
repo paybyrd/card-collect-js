@@ -4,5 +4,6 @@ export declare const validateFields: ({ holderValue, cardValue, dateValue, cvvVa
     isValid: boolean;
     errors: Record<string, ErrorData>;
 };
+export declare const getErrorMessage: (type: string, i18nMessages?: ValidateFieldsProps["i18nMessages"]) => string;
 export declare const clearValidations: (fields: Array<HTMLElement | null>) => void[];
 export declare const generateError: ({ field, displayErrors, errorData }: GenerateErrorProps) => void;

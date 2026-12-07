@@ -113,3 +113,5 @@ out
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+# Claude Code local settings (per machine)
+.claude/settings.local.json
