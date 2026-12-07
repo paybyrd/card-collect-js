@@ -7,6 +7,9 @@ export const regexOnlyNumbers = (value: string) => {
 
 const dateFormatRegex = new RegExp(/^\d{2}\/\d{2}$/);
 const cvvRegex = new RegExp(/^[0-9]{3,4}$/);
+// Amex takes a 4-digit CVV only; same pattern as `getBrandByCardNumber` and the PCI pages.
+const amexCvvRegex = new RegExp(/^[0-9]{4}$/);
+const isAmexNumber = (cardValue?: string) => /^3[47][0-9]{13}$/.test(regexOnlyNumbers(cardValue || ''));
 
 export const validateFields = ({
 	holderValue,
@@ -85,7 +88,7 @@ export const validateFields = ({
 				type: 'required',
 				message: i18nMessages?.requiredField || 'This field is required'
 			};
-		} else if (!cvvRegex.test(cvvValue)) {
+		} else if (!(isAmexNumber(cardValue) ? amexCvvRegex : cvvRegex).test(cvvValue)) {
 			errors['cc-cvc'] = {
 				type: 'invalidCVV',
 				message: i18nMessages?.invalidCVV || 'The CVV must be valid'
